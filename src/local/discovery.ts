@@ -54,7 +54,7 @@ export async function discoverProject(repoRoot:string,settings:LocalSettings,pro
  for(const file of ["ruff.toml",".ruff.toml"])if(set.has(file)&&await localFile(file)&&await read(file)!==null)ruffConfigs.push(file);
  if(set.has("pyproject.toml")||set.has("requirements.txt")||set.has("setup.py")||django||ruffConfigs.length){
   stack.push("Python");const pyproject=set.has("pyproject.toml")?await read("pyproject.toml"):null,requirements=set.has("requirements.txt")?await read("requirements.txt"):null;
-  if(/pytest/i.test(`${pyproject??""}\n${requirements??""}`))checks.push({id:"pytest",command:["python","-m","pytest"],required:true,...(set.has("pyproject.toml")?{toolFiles:["pyproject.toml"]}:{})});
+  if(/pytest/i.test(`${pyproject??""}\n${requirements??""}`))checks.push({id:"pytest",command:["python","-m","pytest"],required:true,toolFiles:[set.has("pyproject.toml")?"pyproject.toml":"requirements.txt"]});
   if(django){
    // --dry-run keeps Django < 4.2 from writing migrations under --check; the runner treats this exact shape as verifying.
    stack.push("Django");checks.push({id:"django-check",command:["python","manage.py","check"],required:true,toolFiles:["manage.py"]},{id:"django-migrations",command:["python","manage.py","makemigrations","--check","--dry-run"],required:true,toolFiles:["manage.py"]});
