@@ -7,6 +7,7 @@ import { defaultSettings } from "../src/local/contracts.js";
 import { parseProjectConfig } from "../src/config.js";
 import { localGit } from "../src/local/git.js";
 import { isDiscoveryOnly } from "../src/checks.js";
+import { checkInputs } from "../src/check-inputs.js";
 
 async function fixture() {
  const root=await mkdtemp(join(tmpdir(),"salem discovery ")),repo=join(root,"source"),data=join(root,"data");await mkdir(repo);await mkdir(data);
@@ -54,7 +55,9 @@ for(const [file,content] of [["pyproject.toml","[project]\ndependencies = ['requ
  const f=await fixture();await writeFile(join(f.repo,"README.md"),"# Python\n");await writeFile(join(f.repo,file!),content!);await f.commit();const result=await(await discovery())(f.repo,defaultSettings(),"codex",f.data);assert.deepEqual(result.stack,["Python"]);assert.deepEqual(result.suggested.config.checks,[]);
 });
 test("discovery preserves pytest proposals from requirements alone",async()=>{
- const f=await fixture();await writeFile(join(f.repo,"requirements.txt"),"pytest>=8\n");await f.commit();const result=await(await discovery())(f.repo,defaultSettings(),"codex",f.data);assert.deepEqual(result.stack,["Python"]);assert.deepEqual(result.suggested.config.checks,[{id:"pytest",command:["python","-m","pytest"],required:true}]);
+ const f=await fixture();await writeFile(join(f.repo,"requirements.txt"),"pytest>=8\n");await f.commit();const result=await(await discovery())(f.repo,defaultSettings(),"codex",f.data);assert.deepEqual(result.stack,["Python"]);const checks=result.suggested.config.checks;assert.deepEqual(checks,[{id:"pytest",command:["python","-m","pytest"],required:true,toolFiles:["requirements.txt"]}]);
+ // `python -m` is ambiguous without toolFiles: the proposal must be runnable as suggested.
+ assert.deepEqual(checkInputs(checks[0]!.command,checks[0]!.toolFiles),["requirements.txt"]);
 });
 test("discovery reads committed Python markers despite dirty and untracked replacements",async()=>{
  const f=await fixture();await writeFile(join(f.repo,"pyproject.toml"),"[project]\ndependencies = ['requests']\n");await f.commit();await writeFile(join(f.repo,"pyproject.toml"),"[tool.ruff]\n");await writeFile(join(f.repo,"manage.py"),"raise RuntimeError('must not run')\n");await writeFile(join(f.repo,"ruff.toml"),"line-length = 88\n");const discover=await discovery(),absent=await discover(f.repo,defaultSettings(),"codex",f.data);assert.deepEqual(absent.suggested.config.checks,[]);assert.deepEqual(absent.stack,["Python"]);
